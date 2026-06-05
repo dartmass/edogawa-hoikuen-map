@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>江戸川区 認可保育園マップ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Hiragino Sans', 'Meiryo', sans-serif; }
+  #map { width: 100vw; height: 100vh; }
+  .legend {
+    position: absolute; bottom: 30px; right: 10px; z-index: 1000;
+    background: white; padding: 12px 16px; border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 13px; line-height: 1.9;
+  }
+  .legend-title { font-weight: bold; margin-bottom: 4px; }
+  .legend-dot {
+    display: inline-block; width: 13px; height: 13px;
+    border-radius: 50%; margin-right: 6px; vertical-align: middle;
+    border: 2px solid rgba(0,0,0,0.25);
+  }
+  .popup-title { font-weight: bold; font-size: 14px; margin-bottom: 5px; }
+  .popup-badge {
+    display: inline-block; padding: 2px 9px; border-radius: 12px;
+    font-size: 11px; font-weight: bold; margin-bottom: 6px;
+  }
+  .badge-public { background: #dbeafe; color: #1e40af; }
+  .badge-private { background: #dcfce7; color: #166534; }
+  .popup-meta { color: #555; font-size: 12px; margin-bottom: 3px; }
+  .popup-link {
+    display: inline-block; margin-top: 6px; color: #2563eb;
+    font-size: 12px; text-decoration: none;
+  }
+  .popup-link:hover { text-decoration: underline; }
+  #counter {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    z-index: 1000; background: rgba(255,255,255,0.95); padding: 5px 16px;
+    border-radius: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    font-size: 13px; color: #333; pointer-events: none; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="counter"></div>
+<div class="legend">
+  <div class="legend-title">江戸川区 認可保育園</div>
+  <div><span class="legend-dot" style="background:#2563eb;"></span>区立保育園</div>
+  <div><span class="legend-dot" style="background:#16a34a;"></span>私立保育園</div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const nurseries = [
+  {
+    "name": "平井保育園",
+    "type": "区立",
+    "address": "平井6丁目15番16号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/hirai/index.html",
+    "district": "小松川地区",
+    "lat": 35.707806,
+    "lon": 139.840118
+  },
+  {
+    "name": "南平井保育園",
+    "type": "区立",
+    "address": "平井3丁目4番7号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/minamihirai/index.html",
+    "district": "小松川地区",
+    "lat": 35.702679,
+    "lon": 139.84053
+  },
+  {
+    "name": "西平井保育園",
+    "type": "区立",
+    "address": "平井7丁目21番6号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/nishihirai/index.html",
+    "district": "小松川地区",
+    "lat": 35.71431,
+    "lon": 139.840042
+  },
+  {
+    "name": "平井第二保育園",
+    "type": "区立",
+    "address": "平井6丁目1番23号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/hirai_2/index.html",
+    "district": "小松川地区",
+    "lat": 35.705627,
+    "lon": 139.835831
+  },
+  {
+    "name": "小松川第二保育園",
+    "type": "区立",
+    "address": "小松川2丁目3番3号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/komatsugawa_2/index.html",
+    "district": "小松川地区",
+    "lat": 35.695656,
+    "lon": 139.849213
+  },
+  {
+    "name": "小松川第三保育園",
+    "type": "区立",
+    "address": "小松川3丁目13番1号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/komatsugawa_3/index.html",
+    "district": "小松川地区",
+    "lat": 35.699337,
+    "lon": 139.853088
+  },
+  {
+    "name": "逆井保育園",
+    "type": "私立",
+    "address": "平井1丁目24番33号",
+    "url": "http://www.sakasai-hoikuen.com/",
+    "district": "小松川地区",
+    "lat": 35.703514,
+    "lon": 139.850708
+  },
+  {
+    "name": "光徳保育園",
+    "type": "私立",
+    "address": "平井6丁目53番7号",
+    "url": "https://www.koutoku.ed.jp/",
+    "district": "小松川地区",
+    "lat": 35.712395,
+    "lon": 139.842209
+  },
+  {
+    "name": "小松川おひさま保育園",
+    "type": "私立",
+    "address": "小松川1丁目2番2号",
+    "url": "https://edogawa-ohisama.or.jp/komatsugawa-ohisama/",
+    "district": "小松川地区",
+    "lat": 35.688972,
+    "lon": 139.848846
+  },
+  {
+    "name": "つくしんぼ保育園",
+    "type": "私立",
+    "address": "平井3丁目6番6号",
+    "url": "http://www.nanohana-kai.or.jp/tsukushinbo/",
+    "district": "小松川地区",
+    "lat": 35.704815,
+    "lon": 139.840729
+  },
+  {
+    "name": "ココロラボインターナショナル平井",
+    "type": "私立",
+    "address": "平井4丁目18番4号",
+    "url": "https://cocorolab.net/news/hirai/",
+    "district": "小松川地区",
+    "lat": 35.705181,
+    "lon": 139.847778
+  },
+  {
+    "name": "ココロラボインターナショナル平井3丁目",
+    "type": "私立",
+    "address": "平井3丁目13番11号",
+    "url": "https://cocorolab.net/news/hirai3/",
+    "district": "小松川地区",
+    "lat": 35.704159,
+    "lon": 139.842117
+  },
+  {
+    "name": "クオリスキッズ平井保育園",
+    "type": "私立",
+    "address": "平井3丁目11番2号",
+    "url": "https://quolis-kids.com/121_hirai/",
+    "district": "小松川地区",
+    "lat": 35.704597,
+    "lon": 139.841492
+  },
+  {
+    "name": "にじいろ保育園平井",
+    "type": "私立",
+    "address": "平井5丁目17番1号",
+    "url": "https://like-kd-nijiiro.jp/lp/hirai/",
+    "district": "小松川地区",
+    "lat": 35.707214,
+    "lon": 139.841415
+  },
+  {
+    "name": "松江保育園",
+    "type": "区立",
+    "address": "東小松川1丁目5番13号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/matsue/index.html",
+    "district": "中央地区",
+    "lat": 35.702187,
+    "lon": 139.866074
+  },
+  {
+    "name": "大杉保育園",
+    "type": "区立",
+    "address": "大杉1丁目16番9号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/oosugi/index.html",
+    "district": "中央地区",
+    "lat": 35.705498,
+    "lon": 139.876251
+  },
+  {
+    "name": "南松島保育園",
+    "type": "区立",
+    "address": "松島1丁目19番15号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/minamimatsushima/index.html",
+    "district": "中央地区",
+    "lat": 35.70306,
+    "lon": 139.863876
+  },
+  {
+    "name": "一之江第一保育園",
+    "type": "区立",
+    "address": "一之江3丁目13番7号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/ichinoe_1/index.html",
+    "district": "中央地区",
+    "lat": 35.689919,
+    "lon": 139.884308
+  },
+  {
+    "name": "一之江保育園",
+    "type": "私立",
+    "address": "一之江6丁目19番10号",
+    "url": "http://ichinoe-hoikuen.jp/",
+    "district": "中央地区",
+    "lat": 35.690151,
+    "lon": 139.878311
+  },
+  {
+    "name": "西小松川保育園",
+    "type": "私立",
+    "address": "西小松川町11番17号",
+    "url": "http://www.nishiho.ed.jp/",
+    "district": "中央地区",
+    "lat": 35.698299,
+    "lon": 139.864105
+  },
+  {
+    "name": "善隣館保育園",
+    "type": "私立",
+    "address": "上一色1丁目13番1号",
+    "url": "http://www.zenrinkan-h.ed.jp/",
+    "district": "中央地区",
+    "lat": 35.724545,
+    "lon": 139.871796
+  },
+  {
+    "name": "東小松川おひさま保育園",
+    "type": "私立",
+    "address": "松島1丁目40番18号",
+    "url": "http://edogawa-ohisama.or.jp/higashikomatsugawa-ohisama/",
+    "district": "中央地区",
+    "lat": 35.707073,
+    "lon": 139.866409
+  },
+  {
+    "name": "松江おひさま保育園",
+    "type": "私立",
+    "address": "松江1丁目10番5号",
+    "url": "https://edogawa-ohisama.or.jp/matsue-ohisama/",
+    "district": "中央地区",
+    "lat": 35.702843,
+    "lon": 139.869537
+  },
+  {
+    "name": "アスク西一之江保育園",
+    "type": "私立",
+    "address": "西一之江3丁目45番10号",
+    "url": "https://list.nihonhoiku.co.jp/nursery/detail/nishiichinoe/",
+    "district": "中央地区",
+    "lat": 35.695057,
+    "lon": 139.880264
+  },
+  {
+    "name": "松本おひさま保育園",
+    "type": "私立",
+    "address": "松本1丁目9番3号",
+    "url": "https://edogawa-ohisama.or.jp/matsumoto-ohisama/",
+    "district": "中央地区",
+    "lat": 35.713688,
+    "lon": 139.876633
+  },
+  {
+    "name": "アゼリー保育園",
+    "type": "私立",
+    "address": "中央1丁目8番21号",
+    "url": "https://hoikuen.azalee.or.jp/",
+    "district": "中央地区",
+    "lat": 35.70927,
+    "lon": 139.869949
+  },
+  {
+    "name": "にじいろ保育園一之江",
+    "type": "私立",
+    "address": "一之江7丁目39番13号",
+    "url": "https://www.like-kd.co.jp/establishment/nijiiro/HPichinoe",
+    "district": "中央地区",
+    "lat": 35.685398,
+    "lon": 139.880692
+  },
+  {
+    "name": "松島おひさま保育園",
+    "type": "私立",
+    "address": "松島2丁目30番17号",
+    "url": "https://edogawa-ohisama.or.jp/matsushima-ohisama/",
+    "district": "中央地区",
+    "lat": 35.707748,
+    "lon": 139.863937
+  },
+  {
+    "name": "わんぱくすまいる保育園",
+    "type": "私立",
+    "address": "松島3丁目39番15号",
+    "url": "https://wanpaku-smile.ed.jp/",
+    "district": "中央地区",
+    "lat": 35.711613,
+    "lon": 139.864105
+  },
+  {
+    "name": "ピノキオ幼児舎ゆめのこ保育園",
+    "type": "私立",
+    "address": "一之江7丁目35番22号",
+    "url": "http://www.yumenoko.net/",
+    "district": "中央地区",
+    "lat": 35.685921,
+    "lon": 139.881561
+  },
+  {
+    "name": "みのりのわかば保育園東小松川本園",
+    "type": "私立",
+    "address": "東小松川3丁目24番16号",
+    "url": "http://www.minorino.or.jp/",
+    "district": "中央地区",
+    "lat": 35.693527,
+    "lon": 139.86618
+  },
+  {
+    "name": "ゆずりは保育園",
+    "type": "私立",
+    "address": "大杉3丁目23番17号",
+    "url": "http://www.aiikukai.or.jp/yuzuriha/index.html",
+    "district": "中央地区",
+    "lat": 35.70504,
+    "lon": 139.883194
+  },
+  {
+    "name": "小鳩ナーサリースクール一之江",
+    "type": "私立",
+    "address": "一之江7丁目41番15号",
+    "url": "https://www.kobato.net/ichinoe/",
+    "district": "中央地区",
+    "lat": 35.686737,
+    "lon": 139.881592
+  },
+  {
+    "name": "小鳩ナーサリースクール一之江分園",
+    "type": "私立",
+    "address": "一之江7丁目33番26号",
+    "url": "https://www.kobato.net/ichinoe/",
+    "district": "中央地区",
+    "lat": 35.686886,
+    "lon": 139.881409
+  },
+  {
+    "name": "江戸川中央ちとせ保育園",
+    "type": "私立",
+    "address": "中央4丁目19番25号",
+    "url": "http://www.chitosek.or.jp/edogawac/index-edogawac.html",
+    "district": "中央地区",
+    "lat": 35.715012,
+    "lon": 139.873138
+  },
+  {
+    "name": "さくらさくみらい一之江",
+    "type": "私立",
+    "address": "一之江8丁目11番20号",
+    "url": "https://www.sakura-39.jp/hoiku/ichinoe",
+    "district": "中央地区",
+    "lat": 35.684578,
+    "lon": 139.883881
+  },
+  {
+    "name": "まなびの森保育園一之江",
+    "type": "私立",
+    "address": "一之江6丁目10番41号",
+    "url": "http://kodomonomori.co.jp/ic/",
+    "district": "中央地区",
+    "lat": 35.684509,
+    "lon": 139.875381
+  },
+  {
+    "name": "ほほえみ保育園",
+    "type": "私立",
+    "address": "松島1丁目30番5号",
+    "url": "http://misato-shirayuri.com/about.html",
+    "district": "中央地区",
+    "lat": 35.704826,
+    "lon": 139.865326
+  },
+  {
+    "name": "ほほえみ保育園分園",
+    "type": "私立",
+    "address": "中央1丁目1番15号",
+    "url": "http://misato-shirayuri.com/about.html",
+    "district": "中央地区",
+    "lat": 35.703716,
+    "lon": 139.868652
+  },
+  {
+    "name": "グローバルキッズ松島園",
+    "type": "私立",
+    "address": "松島4丁目24番9号",
+    "url": "https://www.gkids.co.jp/facilities/nursery_187.html",
+    "district": "中央地区",
+    "lat": 35.711033,
+    "lon": 139.857803
+  },
+  {
+    "name": "ミアヘルサ保育園ひびき一之江",
+    "type": "私立",
+    "address": "一之江7丁目41番24号",
+    "url": "https://www.merhalsa.jp/hoikuen/nursery/ichinoe/",
+    "district": "中央地区",
+    "lat": 35.686581,
+    "lon": 139.880844
+  },
+  {
+    "name": "タムスわんぱく保育園一之江",
+    "type": "私立",
+    "address": "一之江2丁目19番12号",
+    "url": "https://ichinoe-hoikuen.tums.jp/",
+    "district": "中央地区",
+    "lat": 35.694508,
+    "lon": 139.884796
+  },
+  {
+    "name": "ポピンズナーサリースクール一之江",
+    "type": "私立",
+    "address": "一之江3丁目2番36号",
+    "url": "https://www.poppins.co.jp/educare/room-search/ichinoe2/",
+    "district": "中央地区",
+    "lat": 35.686665,
+    "lon": 139.883652
+  },
+  {
+    "name": "船堀保育園",
+    "type": "区立",
+    "address": "船堀2丁目1番5号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/funabori/index.html",
+    "district": "船堀地区",
+    "lat": 35.683193,
+    "lon": 139.856689
+  },
+  {
+    "name": "船堀第二保育園",
+    "type": "区立",
+    "address": "船堀1丁目3番1号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/funabori_2/index.html",
+    "district": "船堀地区",
+    "lat": 35.686188,
+    "lon": 139.862045
+  },
+  {
+    "name": "船堀第三保育園",
+    "type": "区立",
+    "address": "船堀1丁目1番2号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/funabori_3/index.html",
+    "district": "船堀地区",
+    "lat": 35.685711,
+    "lon": 139.858398
+  },
+  {
+    "name": "月映保育園",
+    "type": "私立",
+    "address": "船堀6丁目9番30号",
+    "url": "http://www.tsukikage.ed.jp/",
+    "district": "船堀地区",
+    "lat": 35.679028,
+    "lon": 139.867889
+  },
+  {
+    "name": "マリヤ保育園",
+    "type": "私立",
+    "address": "船堀2丁目19番4号",
+    "url": "https://wakamiya-fk.com/mariya/index.html",
+    "district": "船堀地区",
+    "lat": 35.681789,
+    "lon": 139.860153
+  },
+  {
+    "name": "船堀中央保育園",
+    "type": "私立",
+    "address": "船堀4丁目2番7号",
+    "url": "https://tokyojidokyokai.com/facility/funabori",
+    "district": "船堀地区",
+    "lat": 35.685459,
+    "lon": 139.865097
+  },
+  {
+    "name": "タムスわんぱく保育園船堀",
+    "type": "私立",
+    "address": "船堀5丁目11番15号",
+    "url": "https://syunwakai.com/funaboriwanpaku/",
+    "district": "船堀地区",
+    "lat": 35.680779,
+    "lon": 139.870941
+  },
+  {
+    "name": "みのりのわかば保育園船堀分園",
+    "type": "私立",
+    "address": "船堀1丁目4番13号",
+    "url": "http://www.minorino.or.jp/",
+    "district": "船堀地区",
+    "lat": 35.686127,
+    "lon": 139.864807
+  },
+  {
+    "name": "なつめ保育園",
+    "type": "私立",
+    "address": "船堀4丁目8番17号",
+    "url": "http://natsume.littlestar.jp/",
+    "district": "船堀地区",
+    "lat": 35.682442,
+    "lon": 139.86702
+  },
+  {
+    "name": "ソラスト船堀保育園",
+    "type": "私立",
+    "address": "船堀3丁目15番15号",
+    "url": "https://solasto-hoiku.com/area/tokyo/hunaborihoikuen.html",
+    "district": "船堀地区",
+    "lat": 35.680309,
+    "lon": 139.866135
+  },
+  {
+    "name": "グローバルキッズ船堀園",
+    "type": "私立",
+    "address": "船堀4丁目8番11号",
+    "url": "http://www.gkids.co.jp/facilities/nursery_116.html",
+    "district": "船堀地区",
+    "lat": 35.682953,
+    "lon": 139.867218
+  },
+  {
+    "name": "船堀ちとせ保育園",
+    "type": "私立",
+    "address": "船堀5丁目3番10号",
+    "url": "https://www.chitosek.or.jp/preschools/funabori",
+    "district": "船堀地区",
+    "lat": 35.682316,
+    "lon": 139.869568
+  },
+  {
+    "name": "船堀いりどり保育園",
+    "type": "私立",
+    "address": "船堀3丁目14番17号",
+    "url": "https://kids-peace.jp/babypeace.html",
+    "district": "船堀地区",
+    "lat": 35.679996,
+    "lon": 139.865402
+  },
+  {
+    "name": "小島保育園",
+    "type": "区立",
+    "address": "西葛西5丁目8番2号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/kojima/index.html",
+    "district": "葛西地区",
+    "lat": 35.666912,
+    "lon": 139.859756
+  },
+  {
+    "name": "新田保育園",
+    "type": "区立",
+    "address": "西葛西8丁目2番1号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/shinden/index.html",
+    "district": "葛西地区",
+    "lat": 35.655586,
+    "lon": 139.859818
+  },
+  {
+    "name": "堀江保育園",
+    "type": "区立",
+    "address": "南葛西3丁目16番5号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/horie/index.html",
+    "district": "葛西地区",
+    "lat": 35.648151,
+    "lon": 139.870239
+  },
+  {
+    "name": "宇喜田第二保育園",
+    "type": "区立",
+    "address": "中葛西4丁目9番5号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/ukita_2/index.html",
+    "district": "葛西地区",
+    "lat": 35.668079,
+    "lon": 139.867035
+  },
+  {
+    "name": "宇喜田第二保育園分園",
+    "type": "区立",
+    "address": "宇喜田町175番地",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/ukita_2/index.html",
+    "district": "葛西地区",
+    "lat": 35.673431,
+    "lon": 139.861496
+  },
+  {
+    "name": "堀江第二保育園",
+    "type": "区立",
+    "address": "南葛西7丁目1番6号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/horie_2/index.html",
+    "district": "葛西地区",
+    "lat": 35.645348,
+    "lon": 139.879532
+  },
+  {
+    "name": "堀江第三保育園",
+    "type": "区立",
+    "address": "南葛西7丁目2番5号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/horie_3/index.html",
+    "district": "葛西地区",
+    "lat": 35.647312,
+    "lon": 139.879745
+  },
+  {
+    "name": "東葛西保育園",
+    "type": "区立",
+    "address": "東葛西9丁目10番1号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/higashikasai/index.html",
+    "district": "葛西地区",
+    "lat": 35.65836,
+    "lon": 139.88269
+  },
+  {
+    "name": "清新第一保育園",
+    "type": "区立",
+    "address": "清新町1丁目3番2号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/seishin_1/index.html",
+    "district": "葛西地区",
+    "lat": 35.661255,
+    "lon": 139.856232
+  },
+  {
+    "name": "清新第三保育園",
+    "type": "区立",
+    "address": "清新町2丁目8番4号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/seishin_3/index.html",
+    "district": "葛西地区",
+    "lat": 35.657032,
+    "lon": 139.855392
+  },
+  {
+    "name": "臨海第一保育園",
+    "type": "区立",
+    "address": "臨海町2丁目2番5号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/rinkai_1/index.html",
+    "district": "葛西地区",
+    "lat": 35.652184,
+    "lon": 139.860596
+  },
+  {
+    "name": "臨海第二保育園",
+    "type": "区立",
+    "address": "臨海町5丁目1番2号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/rinkai_2/index.html",
+    "district": "葛西地区",
+    "lat": 35.643536,
+    "lon": 139.868332
+  },
+  {
+    "name": "白百合保育園",
+    "type": "私立",
+    "address": "北葛西4丁目3番9号",
+    "url": "http://www.shirayuri-creche.ed.jp/",
+    "district": "葛西地区",
+    "lat": 35.672634,
+    "lon": 139.86203
+  },
+  {
+    "name": "ふきのとう保育園",
+    "type": "私立",
+    "address": "中葛西6丁目4番7号",
+    "url": "http://www.fukinoto.ed.jp/",
+    "district": "葛西地区",
+    "lat": 35.660725,
+    "lon": 139.865509
+  },
+  {
+    "name": "葛西駅前さくら保育園",
+    "type": "私立",
+    "address": "東葛西5丁目1番3号",
+    "url": "https://sakura-kasai.com/",
+    "district": "葛西地区",
+    "lat": 35.66412,
+    "lon": 139.873398
+  },
+  {
+    "name": "葛西おひさま保育園",
+    "type": "私立",
+    "address": "東葛西5丁目29番14号",
+    "url": "https://edogawa-ohisama.or.jp/kasai-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.664177,
+    "lon": 139.87822
+  },
+  {
+    "name": "北葛西おひさま保育園",
+    "type": "私立",
+    "address": "北葛西4丁目3番23号",
+    "url": "https://edogawa-ohisama.or.jp/kitakasai-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.671272,
+    "lon": 139.863037
+  },
+  {
+    "name": "葛西第二おひさま保育園",
+    "type": "私立",
+    "address": "中葛西2丁目11番13号",
+    "url": "http://edogawa-ohisama.or.jp/kasaidaini-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.673206,
+    "lon": 139.875626
+  },
+  {
+    "name": "春江おひさま保育園",
+    "type": "私立",
+    "address": "春江町5丁目2番",
+    "url": "http://edogawa-ohisama.or.jp/harue-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.682259,
+    "lon": 139.87944
+  },
+  {
+    "name": "たんぽぽ保育園",
+    "type": "私立",
+    "address": "東葛西8丁目19番2号",
+    "url": "http://www.nanohana-kai.or.jp/tanpopo/",
+    "district": "葛西地区",
+    "lat": 35.655769,
+    "lon": 139.880112
+  },
+  {
+    "name": "清新おひさま保育園",
+    "type": "私立",
+    "address": "清新町1丁目1番37号",
+    "url": "https://edogawa-ohisama.or.jp/seishin-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.65929,
+    "lon": 139.85199
+  },
+  {
+    "name": "南葛西おひさま保育園",
+    "type": "私立",
+    "address": "南葛西5丁目18番1号",
+    "url": "http://edogawa-ohisama.or.jp/minamikasai-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.641972,
+    "lon": 139.872086
+  },
+  {
+    "name": "西葛西おひさま保育園",
+    "type": "私立",
+    "address": "西葛西5丁目10番12号",
+    "url": "http://edogawa-ohisama.or.jp/nishikasai-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.666637,
+    "lon": 139.862762
+  },
+  {
+    "name": "中葛西おひさま保育園",
+    "type": "私立",
+    "address": "中葛西6丁目17番15号",
+    "url": "https://edogawa-ohisama.or.jp/nakakasai-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.660278,
+    "lon": 139.868591
+  },
+  {
+    "name": "清新第二おひさま保育園",
+    "type": "私立",
+    "address": "清新町1丁目2番1号",
+    "url": "https://edogawa-ohisama.or.jp/seishindaini-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.659286,
+    "lon": 139.856552
+  },
+  {
+    "name": "グローバルキッズ南葛西園",
+    "type": "私立",
+    "address": "南葛西6丁目19番13号",
+    "url": "http://www.gkids.co.jp/facilities/nursery_084.html",
+    "district": "葛西地区",
+    "lat": 35.647594,
+    "lon": 139.87764
+  },
+  {
+    "name": "ほっぺるランド中葛西",
+    "type": "私立",
+    "address": "中葛西1丁目1番15号",
+    "url": "https://hoppel-land.com/introduces/645-2/",
+    "district": "葛西地区",
+    "lat": 35.669125,
+    "lon": 139.867355
+  },
+  {
+    "name": "ちゃいれっく西葛西駅ビル保育園",
+    "type": "私立",
+    "address": "西葛西6丁目7番1号",
+    "url": "https://chilec.procare.co.jp/nishikasaieki/",
+    "district": "葛西地区",
+    "lat": 35.664856,
+    "lon": 139.856461
+  },
+  {
+    "name": "太陽の子東葛西保育園",
+    "type": "私立",
+    "address": "東葛西7丁目28番15号",
+    "url": "http://www.kidslife-nursery.com/base/edogawa/higashikasai/",
+    "district": "葛西地区",
+    "lat": 35.657269,
+    "lon": 139.880661
+  },
+  {
+    "name": "アスク東葛西保育園",
+    "type": "私立",
+    "address": "東葛西6丁目28番6号",
+    "url": "https://list.nihonhoiku.co.jp/nursery/detail/higashikasai/",
+    "district": "葛西地区",
+    "lat": 35.660339,
+    "lon": 139.876526
+  },
+  {
+    "name": "ポピンズナーサリースクール中葛西",
+    "type": "私立",
+    "address": "中葛西5丁目21番2号",
+    "url": "https://www.poppins.co.jp/educare/room-search/nakakasai/",
+    "district": "葛西地区",
+    "lat": 35.662529,
+    "lon": 139.868866
+  },
+  {
+    "name": "西葛西ちとせ保育園",
+    "type": "私立",
+    "address": "西葛西2丁目17番15号",
+    "url": "http://www.chitosek.or.jp/nishikasai/index-nishikasai.html",
+    "district": "葛西地区",
+    "lat": 35.665268,
+    "lon": 139.853867
+  },
+  {
+    "name": "にじのいるか保育園南葛西",
+    "type": "私立",
+    "address": "南葛西5丁目7番2号",
+    "url": "https://www.nijinoiruka.ed.jp/nursery/minamikasai/",
+    "district": "葛西地区",
+    "lat": 35.646393,
+    "lon": 139.871964
+  },
+  {
+    "name": "さくらさくみらい中葛西",
+    "type": "私立",
+    "address": "中葛西7丁目27番10号",
+    "url": "https://www.sakura-39.jp/hoiku/nakakasai",
+    "district": "葛西地区",
+    "lat": 35.657883,
+    "lon": 139.868805
+  },
+  {
+    "name": "葛西大きなおうち保育園",
+    "type": "私立",
+    "address": "中葛西2丁目26番6号",
+    "url": "https://tokyojidokyokai.com/facility/kasai",
+    "district": "葛西地区",
+    "lat": 35.668961,
+    "lon": 139.873245
+  },
+  {
+    "name": "葛西きらきら保育園",
+    "type": "私立",
+    "address": "東葛西5丁目7番19号",
+    "url": "https://www.starts-care.jp/kirakira_kasai/",
+    "district": "葛西地区",
+    "lat": 35.666763,
+    "lon": 139.874893
+  },
+  {
+    "name": "グローバルキッズ宇喜田町園",
+    "type": "私立",
+    "address": "宇喜田町1279番地",
+    "url": "http://www.gkids.co.jp/facilities/nursery_144.html",
+    "district": "葛西地区",
+    "lat": 35.676311,
+    "lon": 139.863205
+  },
+  {
+    "name": "新田おひさま保育園",
+    "type": "私立",
+    "address": "西葛西8丁目15番6号",
+    "url": "http://edogawa-ohisama.or.jp/shinden-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.655403,
+    "lon": 139.860687
+  },
+  {
+    "name": "フロンティアキッズ葛西",
+    "type": "私立",
+    "address": "東葛西6丁目18番11号",
+    "url": "https://www.futurefrontiers.co.jp/facility/nursery/kasai/",
+    "district": "葛西地区",
+    "lat": 35.663212,
+    "lon": 139.876373
+  },
+  {
+    "name": "サクラナーサリー",
+    "type": "私立",
+    "address": "中葛西3丁目15番6号",
+    "url": "http://sakura-nursery.kids.coocan.jp/",
+    "district": "葛西地区",
+    "lat": 35.664276,
+    "lon": 139.869751
+  },
+  {
+    "name": "キッズラボ東葛西園",
+    "type": "私立",
+    "address": "東葛西9丁目3番14号",
+    "url": "https://kids-lab.co.jp/",
+    "district": "葛西地区",
+    "lat": 35.653355,
+    "lon": 139.880692
+  },
+  {
+    "name": "このえ清新町保育園",
+    "type": "私立",
+    "address": "清新町2丁目7番8号",
+    "url": "https://kodomo.solasto-hoiku.com/nursery/konoe-seishincho/",
+    "district": "葛西地区",
+    "lat": 35.656319,
+    "lon": 139.856186
+  },
+  {
+    "name": "宇喜田おひさま保育園",
+    "type": "私立",
+    "address": "北葛西2丁目19番1号",
+    "url": "http://edogawa-ohisama.or.jp/ukita-ohisama/",
+    "district": "葛西地区",
+    "lat": 35.675934,
+    "lon": 139.856598
+  },
+  {
+    "name": "AIAI NURSERY 東葛西",
+    "type": "私立",
+    "address": "東葛西7丁目20番15号",
+    "url": "https://nursery.aiai-cc.co.jp/facility/higashikasai/",
+    "district": "葛西地区",
+    "lat": 35.657921,
+    "lon": 139.877975
+  },
+  {
+    "name": "アスク東葛西第二保育園",
+    "type": "私立",
+    "address": "東葛西6丁目37番20号",
+    "url": "https://list.nihonhoiku.co.jp/nursery/detail/higashikasai2/",
+    "district": "葛西地区",
+    "lat": 35.662163,
+    "lon": 139.880051
+  },
+  {
+    "name": "キッズラボ西葛西園",
+    "type": "私立",
+    "address": "西葛西8丁目4番13号",
+    "url": "https://kids-lab.co.jp/",
+    "district": "葛西地区",
+    "lat": 35.657467,
+    "lon": 139.859131
+  },
+  {
+    "name": "葛西いろどり保育園",
+    "type": "私立",
+    "address": "東葛西5丁目8番2号",
+    "url": "https://kids-peace.jp/kasai.html",
+    "district": "葛西地区",
+    "lat": 35.666473,
+    "lon": 139.873978
+  },
+  {
+    "name": "かさい発みらい行きほいくえん",
+    "type": "私立",
+    "address": "東葛西6丁目16番15号",
+    "url": "https://tokyojidokyokai.com/facility/kasai-mirai",
+    "district": "葛西地区",
+    "lat": 35.662468,
+    "lon": 139.876053
+  },
+  {
+    "name": "さくらさくみらい西葛西",
+    "type": "私立",
+    "address": "西葛西6丁目4番2号",
+    "url": "https://www.sakura-39.jp/hoiku/nishikasai",
+    "district": "葛西地区",
+    "lat": 35.663982,
+    "lon": 139.856339
+  },
+  {
+    "name": "ナーサリールームベリーベアー西葛西",
+    "type": "私立",
+    "address": "西葛西5丁目6番19号",
+    "url": "https://ness-corpo.co.jp/nursery/p_nishikasai/",
+    "district": "葛西地区",
+    "lat": 35.664635,
+    "lon": 139.861023
+  },
+  {
+    "name": "クオリスキッズ葛西保育園",
+    "type": "私立",
+    "address": "中葛西6丁目1番18号",
+    "url": "https://quolis-kids.com/123_kasai/",
+    "district": "葛西地区",
+    "lat": 35.65918,
+    "lon": 139.864716
+  },
+  {
+    "name": "小岩保育園",
+    "type": "区立",
+    "address": "北小岩6丁目49番9号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/koiwa/index.html",
+    "district": "小岩地区",
+    "lat": 35.743492,
+    "lon": 139.888702
+  },
+  {
+    "name": "南小岩保育園",
+    "type": "区立",
+    "address": "南小岩4丁目5番8号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/minamikoiwa/index.html",
+    "district": "小岩地区",
+    "lat": 35.72073,
+    "lon": 139.885468
+  },
+  {
+    "name": "西小岩保育園",
+    "type": "区立",
+    "address": "西小岩2丁目13番2号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/nishikoiwa/index.html",
+    "district": "小岩地区",
+    "lat": 35.732609,
+    "lon": 139.874542
+  },
+  {
+    "name": "ルーテル保育園",
+    "type": "私立",
+    "address": "南小岩3丁目6番8号",
+    "url": "http://www.lutheran-koiwachurch.jp/",
+    "district": "小岩地区",
+    "lat": 35.725548,
+    "lon": 139.884262
+  },
+  {
+    "name": "白鳩保育園",
+    "type": "私立",
+    "address": "南小岩3丁目22番19号",
+    "url": "http://www.ans.co.jp/n/shirohatohoikuen/",
+    "district": "小岩地区",
+    "lat": 35.724724,
+    "lon": 139.887924
+  },
+  {
+    "name": "つぼみ保育園",
+    "type": "私立",
+    "address": "南小岩7丁目4番9号",
+    "url": "http://tsubomihoikuen.com/",
+    "district": "小岩地区",
+    "lat": 35.727432,
+    "lon": 139.883881
+  },
+  {
+    "name": "ベルカント保育園",
+    "type": "私立",
+    "address": "東小岩4丁目4番2号",
+    "url": "https://www.belcantokinderwelt.jp/",
+    "district": "小岩地区",
+    "lat": 35.725124,
+    "lon": 139.889023
+  },
+  {
+    "name": "小岩みどり保育園",
+    "type": "私立",
+    "address": "北小岩5丁目27番16号",
+    "url": "https://koiwamidori.ed.jp/",
+    "district": "小岩地区",
+    "lat": 35.74073,
+    "lon": 139.891296
+  },
+  {
+    "name": "富士見保育園",
+    "type": "私立",
+    "address": "北小岩2丁目15番8号",
+    "url": "https://fujimi-hoikuen.jimdofree.com/",
+    "district": "小岩地区",
+    "lat": 35.740578,
+    "lon": 139.884949
+  },
+  {
+    "name": "なでしこ保育園",
+    "type": "私立",
+    "address": "西小岩5丁目7番17号",
+    "url": "http://www.aikokugakuen.ac.jp/nadeshiko/",
+    "district": "小岩地区",
+    "lat": 35.74128,
+    "lon": 139.881958
+  },
+  {
+    "name": "東小岩おひさま保育園",
+    "type": "私立",
+    "address": "東小岩2丁目6番24号",
+    "url": "http://edogawa-ohisama.or.jp/higashikoiwa-ohisama/",
+    "district": "小岩地区",
+    "lat": 35.727421,
+    "lon": 139.892685
+  },
+  {
+    "name": "西小岩おひさま保育園",
+    "type": "私立",
+    "address": "西小岩1丁目19番1号",
+    "url": "http://edogawa-ohisama.or.jp/nishikoiwa-ohisama/",
+    "district": "小岩地区",
+    "lat": 35.731884,
+    "lon": 139.879456
+  },
+  {
+    "name": "北小岩おひさま保育園",
+    "type": "私立",
+    "address": "北小岩5丁目7番4号",
+    "url": "http://edogawa-ohisama.or.jp/kitakoiwa-ohisama/",
+    "district": "小岩地区",
+    "lat": 35.740639,
+    "lon": 139.887665
+  },
+  {
+    "name": "太陽の子北小岩保育園",
+    "type": "私立",
+    "address": "北小岩4丁目29番21号",
+    "url": "http://www.kidslife-nursery.com/base/edogawa/kitakoiwa/",
+    "district": "小岩地区",
+    "lat": 35.740345,
+    "lon": 139.894989
+  },
+  {
+    "name": "タムスわんぱく保育園東小岩",
+    "type": "私立",
+    "address": "東小岩1丁目7番4号",
+    "url": "https://higashikoiwa-hoikuen.tums.jp/",
+    "district": "小岩地区",
+    "lat": 35.721931,
+    "lon": 139.890152
+  },
+  {
+    "name": "太陽の子北小岩第二保育園",
+    "type": "私立",
+    "address": "北小岩3丁目9番6号",
+    "url": "http://www.kidslife-nursery.com/base/edogawa/kitakoiwadai2/",
+    "district": "小岩地区",
+    "lat": 35.738564,
+    "lon": 139.891815
+  },
+  {
+    "name": "太陽の子東小岩保育園",
+    "type": "私立",
+    "address": "東小岩5丁目11番14号",
+    "url": "http://www.kidslife-nursery.com/base/edogawa/higashikoiwa/",
+    "district": "小岩地区",
+    "lat": 35.729759,
+    "lon": 139.888489
+  },
+  {
+    "name": "AIAI NURSERY 西小岩",
+    "type": "私立",
+    "address": "西小岩2丁目10番7号",
+    "url": "https://aiai.globalbridge.biz/facility/nishikoiwa/",
+    "district": "小岩地区",
+    "lat": 35.734215,
+    "lon": 139.874435
+  },
+  {
+    "name": "小岩駅前みつばち保育園",
+    "type": "私立",
+    "address": "東小岩6丁目14番6号",
+    "url": "https://www.mitsubachi-hoikuen.com/",
+    "district": "小岩地区",
+    "lat": 35.735809,
+    "lon": 139.888275
+  },
+  {
+    "name": "キッズガーデン北小岩",
+    "type": "私立",
+    "address": "北小岩6丁目19番7号",
+    "url": "https://www.kidsgarden.co.jp/nursery/guide/kitakoiwa/",
+    "district": "小岩地区",
+    "lat": 35.743752,
+    "lon": 139.884796
+  },
+  {
+    "name": "クオリスキッズ南小岩保育園",
+    "type": "私立",
+    "address": "南小岩5丁目16番13号",
+    "url": "https://quolis-kids.com/119_minamikoiwa/",
+    "district": "小岩地区",
+    "lat": 35.727112,
+    "lon": 139.881073
+  },
+  {
+    "name": "キッズガーデン南小岩",
+    "type": "私立",
+    "address": "南小岩6丁目31番10号",
+    "url": "https://www.kidsgarden.co.jp/nursery/guide/minamikoiwa/",
+    "district": "小岩地区",
+    "lat": 35.732399,
+    "lon": 139.881454
+  },
+  {
+    "name": "こころの花ほいくえん小岩駅前",
+    "type": "私立",
+    "address": "南小岩7丁目18番6号",
+    "url": "https://cocoro-hana.jp/koiwa.php",
+    "district": "小岩地区",
+    "lat": 35.731125,
+    "lon": 139.881851
+  },
+  {
+    "name": "ベネッセ北小岩保育園",
+    "type": "私立",
+    "address": "北小岩6丁目36番17号",
+    "url": "https://hoiku.benesse-style-care.co.jp/facilities/area_tokyo/edogawa/h-kitakoiwa/",
+    "district": "小岩地区",
+    "lat": 35.74205,
+    "lon": 139.888382
+  },
+  {
+    "name": "東篠崎保育園",
+    "type": "区立",
+    "address": "東篠崎1丁目6番1号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/higashishinozaki/index.html",
+    "district": "東部地区",
+    "lat": 35.696644,
+    "lon": 139.914505
+  },
+  {
+    "name": "今井保育園",
+    "type": "区立",
+    "address": "西瑞江3丁目38番4号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/imai/index.html",
+    "district": "東部地区",
+    "lat": 35.685806,
+    "lon": 139.888153
+  },
+  {
+    "name": "江戸川二丁目保育園",
+    "type": "区立",
+    "address": "江戸川2丁目28番21号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/edogawa2chome/index.html",
+    "district": "東部地区",
+    "lat": 35.684452,
+    "lon": 139.901306
+  },
+  {
+    "name": "南篠崎保育園",
+    "type": "区立",
+    "address": "南篠崎町3丁目12番8号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/minamishinozaki/index.html",
+    "district": "東部地区",
+    "lat": 35.69693,
+    "lon": 139.898865
+  },
+  {
+    "name": "春江第二保育園",
+    "type": "区立",
+    "address": "春江町2丁目4番2号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/haruedai2/index.html",
+    "district": "東部地区",
+    "lat": 35.700245,
+    "lon": 139.886688
+  },
+  {
+    "name": "南篠崎第二保育園",
+    "type": "区立",
+    "address": "南篠崎町5丁目11番1号",
+    "url": "https://www.city.edogawa.tokyo.jp/e048/kuseijoho/gaiyo/shisetsuguide/bunya/kosodate/hoikuen/minamishinozakidai2/index.html",
+    "district": "東部地区",
+    "lat": 35.692142,
+    "lon": 139.90947
+  },
+  {
+    "name": "篠崎保育園",
+    "type": "私立",
+    "address": "南篠崎町1丁目1番24号",
+    "url": "https://www.shinozaki.ed.jp/shinozakihoikuen/",
+    "district": "東部地区",
+    "lat": 35.692329,
+    "lon": 139.906647
+  },
+  {
+    "name": "ルンビニー保育園",
+    "type": "私立",
+    "address": "江戸川3丁目8番",
+    "url": "http://www.lumbi.ed.jp/",
+    "district": "東部地区",
+    "lat": 35.685188,
+    "lon": 139.895081
+  },
+  {
+    "name": "江戸川保育園",
+    "type": "私立",
+    "address": "江戸川1丁目11番3号",
+    "url": "https://edogawa-hoikuen.com/",
+    "district": "東部地区",
+    "lat": 35.688557,
+    "lon": 139.902222
+  },
+  {
+    "name": "なの花保育園",
+    "type": "私立",
+    "address": "南篠崎町2丁目9番5号",
+    "url": "http://www.nanohana-kai.or.jp/nanohana/",
+    "district": "東部地区",
+    "lat": 35.692299,
+    "lon": 139.899567
+  },
+  {
+    "name": "若葉インターナショナル幼保園瑞江園",
+    "type": "私立",
+    "address": "東瑞江3丁目55番21号",
+    "url": "https://newkukleaf.jp/introduction/",
+    "district": "東部地区",
+    "lat": 35.689846,
+    "lon": 139.897659
+  },
+  {
+    "name": "Gakken ほいくえん 瑞江",
+    "type": "私立",
+    "address": "瑞江1丁目28番9号",
+    "url": "https://nursery.cocofump.co.jp/nursery/mizue/",
+    "district": "東部地区",
+    "lat": 35.699837,
+    "lon": 139.898117
+  },
+  {
+    "name": "みどりの郷保育園",
+    "type": "私立",
+    "address": "江戸川2丁目29番5号",
+    "url": "http://e-houseikai.or.jp/midorinosato-hoikuen.html",
+    "district": "東部地区",
+    "lat": 35.684612,
+    "lon": 139.902878
+  },
+  {
+    "name": "若葉インターナショナルナーサリー本園",
+    "type": "私立",
+    "address": "瑞江3丁目30番13号",
+    "url": "https://newkukleaf.jp/introduction/",
+    "district": "東部地区",
+    "lat": 35.695545,
+    "lon": 139.894913
+  },
+  {
+    "name": "若葉インターナショナルナーサリー分園",
+    "type": "私立",
+    "address": "瑞江2丁目14番7号",
+    "url": "https://newkukleaf.jp/introduction/",
+    "district": "東部地区",
+    "lat": 35.694401,
+    "lon": 139.897247
+  },
+  {
+    "name": "南篠崎おひさま保育園",
+    "type": "私立",
+    "address": "南篠崎町5丁目13番40号",
+    "url": "https://edogawa-ohisama.or.jp/minamishinozaki-ohisama/",
+    "district": "東部地区",
+    "lat": 35.694103,
+    "lon": 139.910675
+  },
+  {
+    "name": "瑞江ちとせ保育園",
+    "type": "私立",
+    "address": "瑞江4丁目32番3号",
+    "url": "https://www.chitosek.or.jp/mizue/index-mizue.html",
+    "district": "東部地区",
+    "lat": 35.694202,
+    "lon": 139.8936
+  },
+  {
+    "name": "篠崎ちとせ保育園",
+    "type": "私立",
+    "address": "篠崎町6丁目4番20号",
+    "url": "http://www.chitosek.or.jp/shinozaki/index-shinozaki.html",
+    "district": "東部地区",
+    "lat": 35.702393,
+    "lon": 139.903442
+  },
+  {
+    "name": "まなびの森保育園瑞江",
+    "type": "私立",
+    "address": "東瑞江1丁目23番9号",
+    "url": "http://kodomonomori.co.jp/",
+    "district": "東部地区",
+    "lat": 35.69072,
+    "lon": 139.898087
+  },
+  {
+    "name": "ゆずりは春江の森保育園",
+    "type": "私立",
+    "address": "瑞江1丁目18番9号",
+    "url": "https://www.y-harue.jp/",
+    "district": "東部地区",
+    "lat": 35.701111,
+    "lon": 139.895218
+  },
+  {
+    "name": "ゆずりは春江の森保育園分園",
+    "type": "私立",
+    "address": "瑞江1丁目18番17号",
+    "url": "https://www.yuzuriha-hoikuen.jp/about/",
+    "district": "東部地区",
+    "lat": 35.700409,
+    "lon": 139.895065
+  },
+  {
+    "name": "タムスわんぱく保育園瑞江",
+    "type": "私立",
+    "address": "瑞江2丁目22番12号",
+    "url": "https://mizue-hoikuen.tums.jp/",
+    "district": "東部地区",
+    "lat": 35.695755,
+    "lon": 139.898392
+  },
+  {
+    "name": "新堀おひさま保育園",
+    "type": "私立",
+    "address": "新堀2丁目13番13号",
+    "url": "http://edogawa-ohisama.or.jp/niihori-ohisama/",
+    "district": "鹿骨地区",
+    "lat": 35.703381,
+    "lon": 139.891464
+  },
+  {
+    "name": "鹿骨おひさま保育園",
+    "type": "私立",
+    "address": "鹿骨2丁目23番1号",
+    "url": "http://edogawa-ohisama.or.jp/shishibone-ohisama/",
+    "district": "鹿骨地区",
+    "lat": 35.707443,
+    "lon": 139.894012
+  },
+  {
+    "name": "西篠崎おひさま保育園",
+    "type": "私立",
+    "address": "西篠崎2丁目6番11号",
+    "url": "https://edogawa-ohisama.or.jp/nishishinozaki-ohisama/",
+    "district": "鹿骨地区",
+    "lat": 35.711643,
+    "lon": 139.894714
+  },
+  {
+    "name": "タムスわんぱく保育園篠崎",
+    "type": "私立",
+    "address": "篠崎町2丁目19番21号",
+    "url": "http://syunwakai.com/wanpakuhoikuen/",
+    "district": "鹿骨地区",
+    "lat": 35.705631,
+    "lon": 139.905838
+  },
+  {
+    "name": "さくらさくみらい篠崎",
+    "type": "私立",
+    "address": "篠崎町7丁目13番18号",
+    "url": "https://www.sakura-39.jp/hoiku/shinozaki",
+    "district": "鹿骨地区",
+    "lat": 35.703415,
+    "lon": 139.902908
+  },
+  {
+    "name": "なないろ保育園",
+    "type": "私立",
+    "address": "上篠崎1丁目10番2号",
+    "url": "http://www.tokotoko.co.jp/",
+    "district": "鹿骨地区",
+    "lat": 35.71368,
+    "lon": 139.903046
+  },
+  {
+    "name": "Gakken ほいくえん 篠崎",
+    "type": "私立",
+    "address": "鹿骨2丁目29番10号",
+    "url": "https://nursery.cocofump.co.jp/nursery/shinozaki/",
+    "district": "鹿骨地区",
+    "lat": 35.70546,
+    "lon": 139.895477
+  },
+  {
+    "name": "篠崎きらきら保育園",
+    "type": "私立",
+    "address": "篠崎町7丁目10番9号",
+    "url": "https://www.starts-care.jp/kirakira_shinozaki/",
+    "district": "鹿骨地区",
+    "lat": 35.705269,
+    "lon": 139.90094
+  },
+  {
+    "name": "江戸川篠崎雲母保育園",
+    "type": "私立",
+    "address": "篠崎町7丁目4番4号",
+    "url": "https://www.kirara-hoikuen.com/about/hoikuen/edogawashinozaki/",
+    "district": "鹿骨地区",
+    "lat": 35.705418,
+    "lon": 139.899307
+  }
+];
+
+const map = L.map('map').setView([35.685, 139.875], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | 座標: 国土地理院',
+  maxZoom: 19
+}).addTo(map);
+
+function makeIcon(type) {
+  const c = type === '区立' ? '#2563eb' : '#16a34a';
+  const d = type === '区立' ? '#1d4ed8' : '#15803d';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34">
+    <path d="M13 0C5.82 0 0 5.82 0 13c0 8.66 13 21 13 21S26 21.66 26 13C26 5.82 20.18 0 13 0z"
+      fill="${c}" stroke="${d}" stroke-width="1.5"/>
+    <circle cx="13" cy="13" r="5.5" fill="white" opacity="0.9"/>
+  </svg>`;
+  return L.divIcon({ html: svg, iconSize: [26,34], iconAnchor: [13,34], popupAnchor: [0,-34], className: '' });
+}
+
+let pub = 0, priv = 0;
+
+nurseries.forEach(n => {
+  if (!n.lat || !n.lon) return;
+  n.type === '区立' ? pub++ : priv++;
+  const badge = n.type === '区立' ? 'badge-public' : 'badge-private';
+  const link = n.url
+    ? `<a class="popup-link" href="${n.url}" target="_blank" rel="noopener">🔗 公式サイト・詳細ページ</a>`
+    : '';
+  const popup = `
+    <div class="popup-title">${n.name}</div>
+    <div><span class="popup-badge ${badge}">${n.type}</span></div>
+    <div class="popup-meta">📍 ${n.district}</div>
+    <div class="popup-meta">🏠 江戸川区${n.address}</div>
+    ${link}`;
+  L.marker([n.lat, n.lon], { icon: makeIcon(n.type) })
+    .addTo(map)
+    .bindPopup(popup, { maxWidth: 290 });
+});
+
+document.getElementById('counter').textContent =
+  `全 ${pub+priv} 園表示中（区立 ${pub} ／ 私立 ${priv}）`;
+</script>
+</body>
+</html>
